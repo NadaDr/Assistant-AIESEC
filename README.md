@@ -1,37 +1,51 @@
-# LLM Lab — kit de TP AWS Academy
+# Assistant AIESEC
 
-Un LLM ouvert servi par Ollama sur une instance EC2, une API FastAPI, une interface web de test,
-un modèle CloudFormation et un pipeline GitHub Actions (tests, image dans ECR, déploiement).
-En complément, un fine-tuning LoRA et une recherche documentaire (RAG) qui spécialisent l'assistant
-sur Polytechnique Sousse.
+Un assistant de discussion sur AIESEC : ses programmes (Global Volunteer, Global Talent, Global Teacher),
+la façon de partir à l'étranger, l'accompagnement et AIESEC en Tunisie.
 
-![Schéma d'ensemble : préparation, AWS, utilisation, et trajet d'une question avec le RAG](docs/architecture.svg)
-
-## Guides
-
-| Guide | Contenu | Où |
-| --- | --- | --- |
-| [Formation pas à pas sur AWS](docs/formation/README.md) | Labs 0 à 8 dans AWS Academy Learner Lab, dont le modèle spécialisé (Lab 6) et le RAG (Lab 7), puis le guide de l'enseignant. Une page par lab | AWS |
-| [Évaluation](docs/evaluation/README.md) | Projet noté : repartir de zéro et refaire les labs 4 à 7, puis registre de modèles S3, déploiement des modèles par le pipeline, retour arrière, interface ; bonus : bascule directe et fine-tuning prouvé | AWS et Colab |
-| [Guide local et fine-tuning](docs/guide-local-fine-tuning.md) | Faire tourner l'application sur son poste, spécialiser le modèle par LoRA, puis essayer le RAG | Poste de l'étudiant |
-| [Notebook Colab : votre propre assistant](https://colab.research.google.com/github/nevermind78/llm-lab/blob/main/finetune/fine_tuning_colab.ipynb) | Entraîner un modèle LoRA sur vos propres données, le mesurer, l'exporter en GGUF dans Google Drive, pour le Lab 6 | Google Colab, carte graphique gratuite |
-
-La formation existe aussi [en un seul fichier](docs/formation-aws-pas-a-pas.md), pour l'imprimer.
-
-Entraîner votre propre assistant sur vos données, dans Google Colab : [![Ouvrir dans Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/nevermind78/llm-lab/blob/main/finetune/fine_tuning_colab.ipynb)
+Un LLM ouvert (Llama 3.2 3B) est servi par Ollama sur une instance EC2, derrière une API FastAPI et une
+interface web. Le modèle est spécialisé par fine-tuning LoRA et complété par une recherche documentaire (RAG).
+L'infrastructure est décrite par CloudFormation, et chaque `git push` passe par un pipeline GitHub Actions :
+tests, image dans ECR, déploiement du modèle et de l'application, vérification.
 
 ## Contenu du dépôt
 
-| Chemin | Rôle | Lab |
-| --- | --- | --- |
-| `app/main.py` | API : `/`, `/api/health`, `/api/chat` (réponse en flux), `/api/recherche` (RAG) | 2, 7 |
-| `app/static/index.html` | Interface de discussion, avec les sources des réponses | 2, 7 |
-| `app/connaissances.md` | Connaissances de l'assistant : 53 passages sur l'école, un par paragraphe | 7 |
-| `app/Dockerfile`, `docker-compose.yml` | Image de l'API, pile Ollama + API | 2, 3 |
-| `tests/` | 12 tests avec un faux serveur de modèle et de faux embeddings | 5 |
-| `infra/stack.yaml` | CloudFormation : groupe de sécurité + instance auto-configurée | 4 |
-| `pipeline/ci-cd.yml` | Pipeline : tests, image vers ECR, déploiement, vérification. À copier dans `.github/workflows/` au lab 5 | 5 |
-| `docker-compose.local.yml`, `.env.exemple` | Travail sur son propre poste | Guide local |
-| `finetune/` | Données, entraînement LoRA, fusion, conversion GGUF, création du modèle Ollama, évaluation | 6, 7, guide local |
-| `finetune/fine_tuning_colab.ipynb` | Le même entraînement en notebook, pour Google Colab, sur les données de l'étudiant | 6 |
-| `docs/` | Guides et schéma d'ensemble | |
+| Chemin | Rôle |
+| --- | --- |
+| `app/main.py` | API : `/`, `/api/health`, `/api/chat` (réponse en flux), `/api/recherche` (RAG) |
+| `app/static/index.html` | Interface : tableau de bord et discussion, avec les sources des réponses |
+| `app/connaissances.md` | Connaissances de l'assistant : un paragraphe par information sur AIESEC |
+| `app/Dockerfile`, `docker-compose.yml` | Image de l'API, pile Ollama + API |
+| `tests/` | Tests avec un faux serveur de modèle et de faux embeddings |
+| `infra/stack.yaml` | CloudFormation : groupe de sécurité + instance auto-configurée |
+| `pipeline/ci-cd.yml` | Pipeline : tests, image vers ECR, déploiement, vérification. À copier dans `.github/workflows/` |
+| `docker-compose.local.yml`, `.env.exemple` | Travail sur son propre poste |
+| `finetune/donnees.py` | Les faits AIESEC et les refus ; produit `train.jsonl` et `test.jsonl` |
+| `finetune/fine_tuning_colab.ipynb` | Entraînement LoRA dans Google Colab, mesure, export GGUF, envoi vers S3 |
+| `finetune/` (autres fichiers) | Entraînement, fusion et conversion en local, création du modèle Ollama, évaluation |
+
+## Les données
+
+Les faits viennent de pages publiques d'aiesec.org et de sites nationaux d'AIESEC, consultées en décembre 2026.
+Ils sont au même endroit sous deux formes : `finetune/donnees.py` pour l'entraînement, `app/connaissances.md`
+pour le RAG. Pour en ajouter un, modifiez les deux, puis lancez `python donnees.py` dans `finetune/`.
+
+L'assistant ne connaît pas les opportunités ouvertes du jour : elles changent chaque jour et se consultent
+sur [aiesec.org](https://aiesec.org/search).
+
+## Démarrage rapide, sur son poste
+
+```bash
+cp .env.exemple .env
+docker compose up -d --build
+docker compose exec ollama ollama pull llama3.2:3b
+```
+
+Puis ouvrez http://localhost et saisissez le code d'accès de `.env`.
+
+## Tests
+
+```bash
+pip install -r app/requirements.txt pytest
+pytest -q
+```
