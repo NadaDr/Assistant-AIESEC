@@ -49,3 +49,5 @@ Puis ouvrez http://localhost et saisissez le code d'accès de `.env`.
 pip install -r app/requirements.txt pytest
 pytest -q
 ```
+
+
