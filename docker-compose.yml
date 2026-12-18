@@ -18,6 +18,9 @@ services:
       EMBED_MODEL: ${EMBED_MODEL:-bge-m3}
       RAG_K: ${RAG_K:-3}
       RAG_SEUIL: ${RAG_SEUIL:-0.45}
+      RECHERCHE: ${RECHERCHE:-0}
+      RECHERCHE_MODEL: ${RECHERCHE_MODEL:-aiesec-recherche:v1}
+      AIESEC_TOKEN: ${AIESEC_TOKEN:-}
     ports:
       - "80:8000"
     depends_on:

@@ -163,7 +163,8 @@ async function etat() {
     const h = await (await fetch('/api/health')).json();
     document.getElementById('etat').textContent =
       `version ${h.version} · ${h.modele} · ${h.modele_pret ? 'modèle prêt' : 'modèle absent'}` +
-      (h.rag ? ` · RAG ${h.embedding_pret ? 'prêt' : 'sans embedding'}` : '');
+      (h.rag ? ` · RAG ${h.embedding_pret ? 'prêt' : 'sans embedding'}` : '') +
+      (h.recherche ? ` · recherche ${h.recherche_pret && h.api_aiesec ? 'en direct' : 'indisponible'}` : '');
   } catch { document.getElementById('etat').textContent = 'API injoignable'; }
 }
 

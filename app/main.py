@@ -1,10 +1,11 @@
 """API du lab : relaie la conversation vers Ollama et sert l'interface web."""
-import asyncio, json, logging, math, os, time
+import asyncio, json, logging, math, os, re, time
 from contextlib import asynccontextmanager
 import httpx
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
+import aiesec_agent as agent
 
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://ollama:11434")
 MODEL = os.environ.get("MODEL", "llama3.2:3b")
@@ -21,6 +22,10 @@ EMBED_MODEL = os.environ.get("EMBED_MODEL", "bge-m3")
 RAG_FICHIER = os.environ.get("RAG_FICHIER", os.path.join(ICI, "connaissances.md"))
 RAG_K = int(os.environ.get("RAG_K", "3"))                  # passages donnés au modèle
 RAG_SEUIL = float(os.environ.get("RAG_SEUIL", "0.45"))      # similarité minimale d'un passage
+# Recherche d'opportunités en direct (API AIESEC) : désactivée par défaut, activée par RECHERCHE=1.
+RECHERCHE = os.environ.get("RECHERCHE", "0").strip().lower() in ("1", "true", "oui", "yes")
+RECHERCHE_MODEL = os.environ.get("RECHERCHE_MODEL", "aiesec-recherche:v1")
+SUJET_OPPORTUNITES = re.compile(r"opportunit|stage|internship|volunt|volontariat|offre|poste|position|job|projet|project", re.I)
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 
@@ -60,6 +65,44 @@ async def embedding_pret():
         return EMBED_MODEL in await modeles_installes()
     except Exception:
         return False
+
+
+# ---------- Recherche d'opportunités en direct ----------
+
+async def criteres_recherche(question):
+    """Demande les critères au modèle de recherche ; None si sa réponse n'est pas une recherche."""
+    corps = {"model": RECHERCHE_MODEL, "stream": True, "options": {"temperature": 0, "num_predict": 80},
+             "messages": [{"role": "system", "content": agent.SYSTEM}, {"role": "user", "content": question}]}
+    texte = ""
+    async with httpx.AsyncClient(timeout=180) as client:
+        async with client.stream("POST", f"{OLLAMA_URL}/api/chat", json=corps) as r:
+            r.raise_for_status()
+            async for ligne in r.aiter_lines():
+                if not ligne:
+                    continue
+                texte += json.loads(ligne).get("message", {}).get("content", "")
+                debut = texte.lstrip()
+                if len(debut) >= 6 and not debut.startswith("SEARCH"):
+                    return None                    # il répond directement : ce n'est pas une recherche
+                if "}" in texte:
+                    break                          # critères complets : inutile d'attendre la suite
+    return agent.parse_search(texte)
+
+
+async def reponse_opportunites(spec):
+    """Interroge l'API AIESEC et rédige la réponse à partir des vraies données, avec les liens."""
+    debut = time.time()
+    try:
+        resultats = await asyncio.to_thread(agent.search, spec)
+        texte, total = agent.render(spec, agent.payload(resultats)), len(resultats)
+    except Exception as e:                                # jeton expiré, API injoignable…
+        logging.info(json.dumps({"evenement": "recherche_impossible", "raison": type(e).__name__}))
+        texte, total = ("La recherche en direct est indisponible pour le moment. Consultez https://aiesec.org/search."
+                        if spec.get("lang") == "fr" else
+                        "Live search is unavailable right now. Please check https://aiesec.org/search."), None
+    logging.info(json.dumps({"evenement": "recherche", "criteres": spec, "resultats": total,
+                             "duree_s": round(time.time() - debut, 1)}))
+    return texte
 
 
 # ---------- Recherche documentaire (RAG) ----------
@@ -171,6 +214,12 @@ def accueil():
 @app.get("/api/health")
 async def health():
     etat = {"ok": True, "version": VERSION, "modele": MODEL, "modele_pret": await modele_pret(), "rag": RAG}
+    if RECHERCHE:
+        try:
+            pret = RECHERCHE_MODEL in await modeles_installes()
+        except Exception:
+            pret = False
+        etat.update(recherche=True, recherche_modele=RECHERCHE_MODEL, recherche_pret=pret, api_aiesec=bool(agent.TOKEN))
     if RAG:
         etat.update(embedding=EMBED_MODEL, embedding_pret=await embedding_pret(), passages=len(_index["passages"]))
     return etat
@@ -190,6 +239,16 @@ async def recherche(q: str, k: int = 5, x_access_code: str = Header(default=""))
 async def chat(conv: Conversation, x_access_code: str = Header(default="")):
     verifier_code(x_access_code)
     messages = valider(conv.messages)
+    derniere = next(m["content"] for m in reversed(messages) if m["role"] == "user")
+    if RECHERCHE and SUJET_OPPORTUNITES.search(derniere):
+        try:
+            spec = await criteres_recherche(derniere)
+        except httpx.HTTPError:
+            spec = None                                   # modèle de recherche absent : réponse normale
+        if spec:
+            texte = await reponse_opportunites(spec)
+            return StreamingResponse(iter([texte]), media_type="text/plain; charset=utf-8",
+                                     headers={"X-Sources": "[]", "X-Recherche": json.dumps(spec)})
     systeme, sources = SYSTEM, []
     if RAG and conv.rag is not False:
         question = next(m["content"] for m in reversed(messages) if m["role"] == "user")

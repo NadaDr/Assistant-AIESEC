@@ -70,7 +70,7 @@ TEXT_KEYS = ("title", "text", "backgrounds", "skills", "sub_product", "sub_produ
 # French names of countries, with the preposition used before them ("en Italie", "au Brésil").
 PAYS_FR = {
     "Italy": ("Italie", "en"), "Germany": ("Allemagne", "en"), "France": ("France", "en"), "Spain": ("Espagne", "en"),
-    "Portugal": ("Portugal", "au"), "Poland": ("Pologne", "en"), "Turkey": ("Turquie", "en"), "Türkiye": ("Turquie", "en"),
+    "Portugal": ("Portugal", "au"), "Poland": ("Pologne", "en"), "Turkey": ("Turquie", "en"), "Türkiye": ("Turquie", "en"), "Turkiye": ("Turquie", "en"),
     "Egypt": ("Égypte", "en"), "Morocco": ("Maroc", "au"), "Tunisia": ("Tunisie", "en"), "Brazil": ("Brésil", "au"),
     "Mexico": ("Mexique", "au"), "Colombia": ("Colombie", "en"), "Peru": ("Pérou", "au"), "Argentina": ("Argentine", "en"),
     "India": ("Inde", "en"), "Indonesia": ("Indonésie", "en"), "Malaysia": ("Malaisie", "en"), "Vietnam": ("Viêt Nam", "au"),
