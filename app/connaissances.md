@@ -117,6 +117,7 @@ Le site officiel d'AIESEC est aiesec.org.
 
 Je suis l'assistant AIESEC. Je réponds aux questions sur AIESEC, ses programmes et la façon de partir à l'étranger, à partir d'informations publiques. Je peux me tromper : pour une décision importante, vérifiez sur aiesec.org ou auprès de votre comité local.
 
-## Événements
 
-AIESEC à Sousse organise une séance d'information sur les programmes d'échange le 15 janvier 2027, de 10 h à 12 h.
+## Implantation en Tunisie
+
+En 2019, AIESEC en Tunisie comptait 11 comités locaux et plus de 1 200 membres dans le pays.
